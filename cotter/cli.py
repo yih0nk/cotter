@@ -15,9 +15,6 @@ import sys
 from pathlib import Path
 
 from cotter import __version__
-from cotter.config import ConfigError, RegressionConfig, RunConfig, load_config
-from cotter.pipeline import run_from_config
-from cotter.policy import SpaceMismatchError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -114,6 +111,51 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("before", type=Path, help="baseline JSON report")
     diff.add_argument("after", type=Path, help="candidate JSON report")
 
+    st = subparsers.add_parser(
+        "stats",
+        help="statistics on recorded eval outcomes (e.g. a LeRobot eval_info.json); "
+        "give two files to compare two policies",
+    )
+    st.add_argument("a", type=Path, help="eval outcomes: LeRobot eval_info.json, JSON list, or 0/1 text")
+    st.add_argument("b", type=Path, nargs="?", default=None, help="second eval to compare against the first")
+    st.add_argument("--paired", action="store_true", help="both evals used the same seeds, episode for episode")
+    st.add_argument("--confidence", type=float, default=0.95, help="confidence level (default 0.95)")
+    st.add_argument("--claim", type=float, default=None, help="published success rate to check against, in [0, 1]")
+    st.add_argument("--claim-n", type=int, default=None, help="episodes behind the published rate, if known")
+    st.add_argument("--gate", action="store_true", help="exit 1 if the second eval is significantly worse")
+    st.add_argument("--json", action="store_true", help="print machine-readable JSON instead of text")
+
+    plan = subparsers.add_parser(
+        "plan", help="how many eval episodes you need, or what a given number can detect"
+    )
+    plan.add_argument("--baseline", type=float, required=True, help="current success rate, in [0, 1]")
+    plan.add_argument("--target", type=float, default=None, help="success rate you want to tell apart from the baseline")
+    plan.add_argument("--episodes", type=int, default=None, help="episodes per policy you can afford")
+    plan.add_argument("--alpha", type=float, default=0.05, help="false-positive rate (default 0.05)")
+    plan.add_argument("--power", type=float, default=0.8, help="chance of detecting a real difference (default 0.8)")
+
+    lr = subparsers.add_parser(
+        "lerobot",
+        help="evaluate a Hugging Face LeRobot policy; add a perturbation, an override or a second "
+        "policy to A/B it on the same seeds",
+    )
+    lr.add_argument("--policy", default=None, help="Hub id or local path of the LeRobot policy")
+    lr.add_argument("--env", default=None, help="LeRobot env type, e.g. aloha, pusht, libero")
+    lr.add_argument("--task", default=None, help="env task, e.g. AlohaTransferCube-v0")
+    lr.add_argument("--episodes", type=int, default=100, help="maximum episodes per arm (default 100)")
+    lr.add_argument("--chunk", type=int, default=20, help="episodes between looks at the data (default 20)")
+    lr.add_argument("--seed", type=int, default=1000, help="seed of the first episode (default 1000)")
+    lr.add_argument("--batch-size", type=int, default=10, help="parallel envs per batch (default 10)")
+    lr.add_argument("--device", default="cpu", help="torch device for the policy (default cpu)")
+    lr.add_argument("--perturb", action="append", default=[], metavar="NAME=VALUE",
+                    help="perturbation for arm B; repeatable. See --list-perturbations")
+    lr.add_argument("--override", action="append", default=[], metavar="KEY=VALUE",
+                    help="lerobot-eval override for arm B, e.g. policy.n_action_steps=50; repeatable")
+    lr.add_argument("--compare", default=None, help="second policy to evaluate as arm B")
+    lr.add_argument("--no-early-stop", action="store_true", help="always run all --episodes")
+    lr.add_argument("--report", type=Path, default=None, help="write the outcomes and statistics as JSON")
+    lr.add_argument("--list-perturbations", action="store_true", help="print the perturbations and exit")
+
     zoo = subparsers.add_parser("zoo", help="inspect the cached adversary zoo")
     zoo.add_argument("--root", type=Path, default=None, help="zoo root (default ~/.cotter/zoo)")
     zoo_sub = zoo.add_subparsers(dest="zoo_command", required=True)
@@ -136,6 +178,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    from cotter.config import ConfigError, RegressionConfig, RunConfig, load_config
+    from cotter.pipeline import run_from_config
+    from cotter.policy import SpaceMismatchError
+
     log = (lambda msg: None) if args.quiet else print
     try:
         cfg = load_config(args.config)
@@ -164,6 +210,10 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
+    from cotter.config import ConfigError, RegressionConfig, RunConfig, load_config
+    from cotter.pipeline import run_from_config
+    from cotter.policy import SpaceMismatchError
+
     log = (lambda msg: None) if args.quiet else print
     try:
         cfg = load_config(args.config)
@@ -353,8 +403,234 @@ def cmd_zoo(args: argparse.Namespace) -> int:
     raise AssertionError(f"unhandled zoo command {args.zoo_command}")  # pragma: no cover
 
 
+def _pct(x: float) -> str:
+    return f"{100 * x:.1f}%"
+
+
+def _interval(ci: tuple[float, float]) -> str:
+    return f"[{_pct(ci[0])}, {_pct(ci[1])}]"
+
+
+def cmd_lerobot(args: argparse.Namespace) -> int:
+    import json
+
+    from cotter import evalstats as es
+    from cotter import lerobot as cl
+
+    if args.list_perturbations:
+        for name, text in cl.PERTURBATIONS.items():
+            print(f"{name:14s} {text}")
+        return 0
+    if not args.policy or not args.env:
+        print("error: --policy and --env are required", file=sys.stderr)
+        return 2
+    try:
+        perturbation = cl.Perturbation.parse(args.perturb)
+        result = cl.run_ab(
+            args.policy, args.env, args.task,
+            max_episodes=args.episodes, chunk=args.chunk, seed=args.seed,
+            batch_size=args.batch_size, device=args.device,
+            perturbation=perturbation, overrides=args.override, compare_policy=args.compare,
+            stop_when_decided=not args.no_early_stop,
+        )
+    except (cl.LeRobotNotInstalledError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    out: dict = {"run": result.to_dict()}
+    a = es.summarize_rate(result.a.successes)
+    print(f"A  {result.label_a}")
+    print(f"   {a.successes}/{a.n} = {_pct(a.rate)}  95% CI {_interval(a.wilson)}")
+    exit_code = 0
+    if result.b is not None:
+        b = es.summarize_rate(result.b.successes)
+        c = es.compare_paired(result.a.successes, result.b.successes)
+        out["comparison"] = c.to_dict()
+        print(f"B  {result.label_b}")
+        print(f"   {b.successes}/{b.n} = {_pct(b.rate)}  95% CI {_interval(b.wilson)}")
+        print(
+            f"B - A = {100 * c.difference:+.1f} points, 95% CI "
+            f"[{100 * c.difference_ci[0]:+.1f}, {100 * c.difference_ci[1]:+.1f}] on {c.n_a} shared seeds"
+        )
+        print(f"seeds only A solved: {c.a_only}, only B solved: {c.b_only}, e-value {c.e_value_peak:.3g}")
+        decided = c.anytime_significant
+        if result.stopped_early:
+            print(f"stopped after {result.episodes} of {args.episodes} episodes: the answer was already clear")
+        if decided:
+            print(f"=> {'B is better' if c.difference > 0 else 'A is better'}")
+            exit_code = 1 if c.difference < 0 else 0
+        else:
+            print("=> no detectable difference")
+            if c.rate_a != c.rate_b:
+                need = es.episodes_needed(c.rate_a, c.rate_b)
+                print(f"   to confirm a gap this size you would need about {need} episodes per arm")
+    else:
+        out["summary"] = a.to_dict()
+        print(f"   anytime-valid interval {_interval(a.anytime)}")
+    if args.report:
+        args.report.write_text(json.dumps(out, indent=2))
+        print(f"report written to {args.report}")
+    return exit_code
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    from cotter import evalstats as es
+
+    if (args.target is None) == (args.episodes is None):
+        print("error: give exactly one of --target or --episodes", file=sys.stderr)
+        return 2
+    try:
+        if args.target is not None:
+            n = es.episodes_needed(args.baseline, args.target, args.alpha, args.power)
+            print(
+                f"To tell {_pct(args.baseline)} from {_pct(args.target)} you need about {n} episodes "
+                f"per policy ({100 * args.power:g}% power, {100 * args.alpha:g}% false-positive rate)."
+            )
+            for common in (20, 50, 100):
+                if common < n:
+                    chance = es.power_two_rates(args.baseline, args.target, common, args.alpha)
+                    print(f"  with {common} episodes each you would detect it {_pct(chance)} of the time")
+        else:
+            es._check_level("alpha", args.alpha)
+            es._check_level("power", args.power)
+            gain = es.detectable_difference(args.episodes, args.baseline, args.alpha, args.power)
+            lo, hi = es.wilson_interval(round(args.baseline * args.episodes), args.episodes, 1 - args.alpha)
+            print(
+                f"A {_pct(args.baseline)} success rate measured over {args.episodes} episodes "
+                f"has a {100 * (1 - args.alpha):g}% interval of about {_interval((lo, hi))}."
+            )
+            if gain is None:
+                print(f"{args.episodes} episodes per policy cannot reliably detect any improvement over {_pct(args.baseline)}.")
+            else:
+                print(
+                    f"Comparing two policies at {args.episodes} episodes each, the smallest improvement "
+                    f"you would reliably detect is about {100 * gain:.1f} points."
+                )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    import json
+
+    from cotter import evalstats as es
+
+    conf = args.confidence
+    try:
+        tasks_a = es.load_outcomes(args.a)
+        tasks_b = es.load_outcomes(args.b) if args.b else None
+        if not 0.0 < conf < 1.0:
+            raise ValueError(f"--confidence must be in (0, 1); got {conf}")
+        if args.claim is not None and args.b:
+            raise ValueError("--claim checks a single eval; drop the second file")
+        if args.claim is None and args.claim_n is not None:
+            raise ValueError("--claim-n needs --claim")
+        if (args.paired or args.gate) and not args.b:
+            raise ValueError("--paired and --gate need two eval files")
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    level = f"{100 * conf:g}%"
+    out: dict = {"confidence": conf}
+    lines: list[str] = []
+    exit_code = 0
+
+    if tasks_b is None:
+        groups = dict(tasks_a)
+        if len(groups) > 1:
+            groups["all tasks"] = es.pooled(tasks_a)
+        out["tasks"] = {}
+        for name, outcomes in groups.items():
+            s = es.summarize_rate(outcomes, conf)
+            out["tasks"][name] = s.to_dict()
+            lines.append(f"{name}: {s.successes}/{s.n} = {_pct(s.rate)}  {level} CI {_interval(s.wilson)}")
+            lines.append(f"  if you peeked while it ran, use the anytime-valid interval {_interval(s.anytime)}")
+        everything = es.pooled(tasks_a)
+        s = es.summarize_rate(everything, conf)
+        if s.rate < 1.0:
+            gain = es.detectable_difference(s.n, s.rate, 1 - conf)
+            out["detectable_gain"] = gain
+            if gain is None:
+                lines.append(f"{s.n} episodes per policy cannot reliably detect any improvement over {_pct(s.rate)}.")
+            else:
+                lines.append(
+                    f"With {s.n} episodes per policy, the smallest improvement you would reliably "
+                    f"detect over {_pct(s.rate)} is about {100 * gain:.1f} points (80% power)."
+                )
+        if args.claim is not None:
+            try:
+                check = es.check_claim(everything, args.claim, args.claim_n, conf)
+            except ValueError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            out["claim"] = check.to_dict()
+            source = f"{_pct(args.claim)}" + (f" over {args.claim_n} episodes" if args.claim_n else "")
+            verdict = "consistent with" if check.consistent else "NOT consistent with"
+            lines.append(f"This eval is {verdict} the published {source} (p = {check.p_value:.3g}).")
+            exit_code = 0 if check.consistent else 1
+    else:
+        common = [name for name in tasks_a if name in tasks_b]
+        if not common:
+            if len(tasks_a) == 1 and len(tasks_b) == 1:
+                pairs = {"all": (es.pooled(tasks_a), es.pooled(tasks_b))}
+            else:
+                print("error: the two files share no task names", file=sys.stderr)
+                return 2
+        else:
+            pairs = {name: (tasks_a[name], tasks_b[name]) for name in common}
+            if len(common) > 1:
+                pairs["all tasks"] = (
+                    [o for n in common for o in tasks_a[n]],
+                    [o for n in common for o in tasks_b[n]],
+                )
+        out["comparisons"] = {}
+        worse = False
+        for name, (a, b) in pairs.items():
+            try:
+                c = es.compare_paired(a, b, conf) if args.paired else es.compare_unpaired(a, b, conf)
+            except ValueError as exc:
+                print(f"error: {name}: {exc}", file=sys.stderr)
+                return 2
+            out["comparisons"][name] = c.to_dict()
+            lines.append(f"{name}: A {_pct(c.rate_a)} (n={c.n_a})  vs  B {_pct(c.rate_b)} (n={c.n_b})")
+            lines.append(
+                f"  B - A = {100 * c.difference:+.1f} points, {level} CI "
+                f"[{100 * c.difference_ci[0]:+.1f}, {100 * c.difference_ci[1]:+.1f}], p = {c.p_value:.3g} ({c.method})"
+            )
+            if c.design == "paired":
+                lines.append(
+                    f"  seeds only A solved: {c.a_only}, only B solved: {c.b_only}; "
+                    f"anytime-valid e-value peaked at {c.e_value_peak:.3g} (reject at {1 / (1 - conf):g})"
+                )
+            lines.append(f"  => {c.verdict}")
+            for note in c.notes:
+                lines.append(f"  note: {note}")
+            if not c.significant and c.rate_a != c.rate_b:
+                need = es.episodes_needed(c.rate_a, c.rate_b, 1 - conf)
+                lines.append(
+                    f"  if the true rates were {_pct(c.rate_a)} and {_pct(c.rate_b)}, "
+                    f"you would need about {need} episodes per policy to show it"
+                )
+            if name == list(pairs)[-1] and c.significant and c.difference < 0:
+                worse = True
+        if args.gate and worse:
+            exit_code = 1
+
+    print(json.dumps(out, indent=2) if args.json else "\n".join(lines))
+    return exit_code
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "stats":
+        return cmd_stats(args)
+    if args.command == "plan":
+        return cmd_plan(args)
+    if args.command == "lerobot":
+        return cmd_lerobot(args)
     if args.command == "run":
         return cmd_run(args)
     if args.command == "compare":
