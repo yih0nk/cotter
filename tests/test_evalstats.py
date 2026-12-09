@@ -177,3 +177,46 @@ class TestLoadOutcomes:
     def test_missing_file(self, tmp_path):
         with pytest.raises(FileNotFoundError):
             es.load_outcomes(tmp_path / "nope.json")
+
+
+class TestRewards:
+    def _info(self, tmp_path, name, rewards):
+        path = tmp_path / name
+        path.write_text(json.dumps({"per_task": [{
+            "task_group": "aloha", "task_id": 0,
+            "metrics": {"successes": [r > 100 for r in rewards], "sum_rewards": rewards},
+        }]}))
+        return path
+
+    def test_load_rewards(self, tmp_path):
+        path = self._info(tmp_path, "a.json", [10.0, 200.0])
+        assert es.load_rewards(path) == {"aloha/0": [10.0, 200.0]}
+        (tmp_path / "plain.json").write_text("[1, 0]")
+        assert es.load_rewards(tmp_path / "plain.json") == {}
+        assert es.load_rewards(tmp_path / "missing.json") == {}
+
+    def test_paired_shift_detected(self):
+        a = [float(x) for x in range(40)]
+        b = [x + 5 for x in a]
+        r = es.compare_rewards(a, b, paired=True)
+        assert r.significant and r.effect == 1.0 and r.method.startswith("wilcoxon")
+
+    def test_paired_identical_is_not_evidence(self):
+        r = es.compare_rewards([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], paired=True)
+        assert r.p_value == 1.0 and not r.significant
+
+    def test_unpaired_uses_mann_whitney(self):
+        r = es.compare_rewards([1.0] * 30, [2.0] * 25)
+        assert r.significant and r.effect == 1.0 and r.method.startswith("mann_whitney")
+
+    def test_paired_length_mismatch(self):
+        with pytest.raises(ValueError):
+            es.compare_rewards([1.0], [1.0, 2.0], paired=True)
+
+    def test_cli_prints_reward_line(self, tmp_path, capsys):
+        from cotter.cli import main
+
+        a = self._info(tmp_path, "a.json", [float(x) for x in range(90, 130)])
+        b = self._info(tmp_path, "b.json", [float(x) for x in range(140, 180)])
+        assert main(["stats", str(a), str(b), "--paired"]) == 0
+        assert "episode reward: median" in capsys.readouterr().out

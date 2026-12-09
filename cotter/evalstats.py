@@ -381,3 +381,78 @@ def load_outcomes(path: str | Path) -> dict[str, list[bool]]:
 def pooled(tasks: dict[str, list[bool]]) -> list[bool]:
     """All episodes of every task, in file order."""
     return [o for outcomes in tasks.values() for o in outcomes]
+
+
+def load_rewards(path: str | Path) -> dict[str, list[float]]:
+    """Per-episode total reward keyed by task, when the file records it (LeRobot eval_info.json)."""
+    try:
+        data = json.loads(Path(path).read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict) or not isinstance(data.get("per_task"), list):
+        return {}
+    rewards: dict[str, list[float]] = {}
+    for entry in data["per_task"]:
+        values = entry.get("metrics", {}).get("sum_rewards")
+        if isinstance(values, list) and values:
+            name = f"{entry.get('task_group', 'task')}/{entry.get('task_id', len(rewards))}"
+            rewards[name] = [float(v) for v in values]
+    return rewards
+
+
+@dataclass
+class RewardComparison:
+    design: str
+    n_a: int
+    n_b: int
+    median_a: float
+    median_b: float
+    p_value: float
+    method: str
+    effect: float
+    effect_name: str
+    significant: bool
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def compare_rewards(
+    a: Sequence[float], b: Sequence[float], paired: bool = False, confidence: float = 0.95
+) -> RewardComparison:
+    """Compare per-episode rewards: Wilcoxon signed-rank if paired, Mann-Whitney U otherwise."""
+    import numpy as np
+
+    if not a or not b:
+        raise ValueError("need at least one reward per eval")
+    if paired:
+        if len(a) != len(b):
+            raise ValueError(f"paired rewards must have equal length; got {len(a)} and {len(b)}")
+        diffs = np.asarray(b, dtype=float) - np.asarray(a, dtype=float)
+        nonzero = diffs[diffs != 0]
+        if nonzero.size == 0:
+            p_value, effect = 1.0, 0.0
+        else:
+            p_value = float(stats.wilcoxon(nonzero).pvalue)
+            ranks = stats.rankdata(np.abs(nonzero))
+            # rank-biserial correlation: +1 means B always higher, -1 means A always higher
+            effect = float((ranks[nonzero > 0].sum() - ranks[nonzero < 0].sum()) / ranks.sum())
+        method, effect_name = "wilcoxon_signed_rank_two_sided", "rank_biserial"
+    else:
+        u = stats.mannwhitneyu(b, a, alternative="two-sided")
+        p_value = float(u.pvalue)
+        # probability that a random B episode beats a random A episode (ties count half)
+        effect = float(u.statistic / (len(a) * len(b)))
+        method, effect_name = "mann_whitney_u_two_sided", "prob_b_beats_a"
+    return RewardComparison(
+        design="paired" if paired else "unpaired",
+        n_a=len(a),
+        n_b=len(b),
+        median_a=float(np.median(a)),
+        median_b=float(np.median(b)),
+        p_value=p_value,
+        method=method,
+        effect=effect,
+        effect_name=effect_name,
+        significant=p_value < 1 - confidence,
+    )

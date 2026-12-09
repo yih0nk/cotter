@@ -590,6 +590,7 @@ def cmd_stats(args: argparse.Namespace) -> int:
                 )
         out["comparisons"] = {}
         worse = False
+        rewards_a, rewards_b = es.load_rewards(args.a), es.load_rewards(args.b)
         for name, (a, b) in pairs.items():
             try:
                 c = es.compare_paired(a, b, conf) if args.paired else es.compare_unpaired(a, b, conf)
@@ -608,6 +609,17 @@ def cmd_stats(args: argparse.Namespace) -> int:
                     f"anytime-valid e-value peaked at {c.e_value_peak:.3g} (reject at {1 / (1 - conf):g})"
                 )
             lines.append(f"  => {c.verdict}")
+            if name in rewards_a and name in rewards_b:
+                try:
+                    r = es.compare_rewards(rewards_a[name], rewards_b[name], args.paired, conf)
+                except ValueError:
+                    r = None
+                if r is not None:
+                    out["comparisons"][name]["reward"] = r.to_dict()
+                    lines.append(
+                        f"  episode reward: median {r.median_a:g} -> {r.median_b:g}, "
+                        f"p = {r.p_value:.3g} ({r.method}, {r.effect_name} = {r.effect:.2f})"
+                    )
             for note in c.notes:
                 lines.append(f"  note: {note}")
             if not c.significant and c.rate_a != c.rate_b:
