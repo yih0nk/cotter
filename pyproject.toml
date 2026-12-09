@@ -8,7 +8,7 @@ license = "MIT"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "gymnasium[mujoco] (>=1.0,<2.0)",
-    "mujoco (>=3.2,<4.0)",
+    "mujoco (>=3.2,<3.12)",
     "stable-baselines3 (>=2.4,<3.0)",
     "torch (>=2.4,<3.0)",
     "numpy (>=1.26,<3.0)",
