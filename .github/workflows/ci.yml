@@ -27,7 +27,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[onnx,stl,falsify]" pytest
+          python -m pip install -e ".[all]" pytest
 
       # MUJOCO_GL=disable skips GL context creation on headless runners.
       - name: Run tests

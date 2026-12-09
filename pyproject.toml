@@ -7,23 +7,42 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-    "gymnasium[mujoco] (>=1.0,<2.0)",
-    "mujoco (>=3.2,<3.12)",
-    "stable-baselines3 (>=2.4,<3.0)",
-    "torch (>=2.4,<3.0)",
     "numpy (>=1.26,<3.0)",
     "scipy (>=1.13,<2.0)",
     "pyyaml (>=6.0,<7.0)",
-    "gymnasium-robotics (>=1.3,<2.0)",
+    "gymnasium (>=1.0,<2.0)",
 ]
 
 [project.optional-dependencies]
-# Load ONNX policies: `pip install cotterbot[onnx]`
+# MuJoCo simulation for the policy test battery
+sim = [
+    "gymnasium[mujoco] (>=1.0,<2.0)",
+    "mujoco (>=3.2,<3.12)",
+    "gymnasium-robotics (>=1.3,<2.0)",
+]
+# Load raw PyTorch policies (.pt/.pth)
+torch = ["torch (>=2.4,<3.0)"]
+# Load Stable-Baselines3 policies and train learned adversaries
+sb3 = ["stable-baselines3 (>=2.4,<3.0)", "torch (>=2.4,<3.0)"]
+# Load ONNX policies
 onnx = ["onnxruntime (>=1.17,<2.0)"]
-# Signal Temporal Logic specs: `pip install cotterbot[stl]`
+# Signal Temporal Logic specs
 stl = ["rtamt (>=0.3,<0.4)"]
-# CMA-ES falsification search: `pip install cotterbot[falsify]`
+# CMA-ES falsification search
 falsify = ["cma (>=4.0,<5.0)"]
+# Evaluate Hugging Face LeRobot policies (LeRobot needs Python 3.12+)
+lerobot = ["lerobot[pusht,aloha] (>=0.7,<0.8) ; python_version >= '3.12'"]
+# Everything except LeRobot
+all = [
+    "gymnasium[mujoco] (>=1.0,<2.0)",
+    "mujoco (>=3.2,<3.12)",
+    "gymnasium-robotics (>=1.3,<2.0)",
+    "stable-baselines3 (>=2.4,<3.0)",
+    "torch (>=2.4,<3.0)",
+    "onnxruntime (>=1.17,<2.0)",
+    "rtamt (>=0.3,<0.4)",
+    "cma (>=4.0,<5.0)",
+]
 
 [project.scripts]
 cotter = "cotter.cli:main"
@@ -36,6 +55,11 @@ pytest = "^8.3"
 onnxruntime = "^1.17"
 rtamt = "^0.3"
 cma = "^4.0"
+gymnasium = { version = ">=1.0,<2.0", extras = ["mujoco"] }
+mujoco = ">=3.2,<3.12"
+gymnasium-robotics = ">=1.3,<2.0"
+stable-baselines3 = ">=2.4,<3.0"
+torch = ">=2.4,<3.0"
 
 [build-system]
 requires = ["poetry-core>=1.9"]
