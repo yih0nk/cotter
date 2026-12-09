@@ -178,6 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    from cotter._deps import MissingDependencyError
     from cotter.config import ConfigError, RegressionConfig, RunConfig, load_config
     from cotter.pipeline import run_from_config
     from cotter.policy import SpaceMismatchError
@@ -201,7 +202,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     try:
         report = run_from_config(args.policy, cfg, log=log)
-    except (FileNotFoundError, SpaceMismatchError, ValueError) as exc:
+    except (FileNotFoundError, SpaceMismatchError, ValueError, MissingDependencyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -210,6 +211,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
+    from cotter._deps import MissingDependencyError
     from cotter.config import ConfigError, RegressionConfig, RunConfig, load_config
     from cotter.pipeline import run_from_config
     from cotter.policy import SpaceMismatchError
@@ -240,7 +242,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
 
     try:
         report = run_from_config(args.candidate, reg_only, log=log)
-    except (FileNotFoundError, SpaceMismatchError, ValueError) as exc:
+    except (FileNotFoundError, SpaceMismatchError, ValueError, MissingDependencyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

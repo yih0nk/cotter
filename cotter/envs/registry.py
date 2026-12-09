@@ -30,8 +30,18 @@ def register_extension_envs() -> None:
 
 def make_env_by_id(env_id: str, **kwargs) -> gym.Env:
     """``gym.make`` that knows about installed extension packages."""
+    from gymnasium.error import DependencyNotInstalled
+
+    from cotter._deps import MissingDependencyError
+
     try:
-        return gym.make(env_id, **kwargs)
-    except NameNotFound:
-        register_extension_envs()
-        return gym.make(env_id, **kwargs)
+        try:
+            return gym.make(env_id, **kwargs)
+        except NameNotFound:
+            register_extension_envs()
+            return gym.make(env_id, **kwargs)
+    except DependencyNotInstalled as exc:
+        raise MissingDependencyError(
+            f"making '{env_id}' needs a simulator that is not installed ({exc}); "
+            'for the MuJoCo and Gymnasium-Robotics envs: pip install "cotterbot[sim]"'
+        ) from exc

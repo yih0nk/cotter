@@ -170,8 +170,7 @@ def _import_lerobot_eval():
         import lerobot.scripts.lerobot_eval as module
     except ImportError as exc:
         raise LeRobotNotInstalledError(
-            "this command needs LeRobot; install it with 'pip install \"lerobot[pusht,aloha]\"' "
-            "(Python 3.12+), then rerun"
+            'this command needs LeRobot (Python 3.12+); install it with: pip install "cotterbot[lerobot]"'
         ) from exc
     return module
 
