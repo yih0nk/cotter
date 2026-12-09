@@ -206,3 +206,50 @@ class TestCliLerobot:
         monkeypatch.setattr(cl, "evaluate", fake)
         assert main(["lerobot", "--policy", "p", "--env", "aloha", "--episodes", "40"]) == 0
         assert "anytime-valid interval" in capsys.readouterr().out
+
+
+class TestEvaluateVideoBudget:
+    """evaluate() drives LeRobot's eval_main; a stand-in module records what it was asked to do."""
+
+    def _fake_lerobot(self, monkeypatch, seen):
+        import types
+        from pathlib import Path
+
+        le = types.SimpleNamespace()
+        le.make_env = lambda *a, **k: {"aloha": {0: object()}}
+
+        def eval_policy_all(**kwargs):
+            seen.update(kwargs)
+
+        def eval_main():
+            out = Path(next(a for a in sys.argv if a.startswith("--output_dir=")).split("=", 1)[1])
+            le.eval_policy_all(max_episodes_rendered=10, videos_dir=out / "videos")
+            out.mkdir(parents=True, exist_ok=True)
+            entry = {"task_group": "aloha", "task_id": 0, "metrics": {"successes": [True, False], "sum_rewards": [3.0, 0.0]}}
+            (out / "eval_info.json").write_text(json.dumps({"per_task": [entry], "overall": {"eval_s": 1.5}}))
+
+        le.eval_policy_all = eval_policy_all
+        le.eval_main = eval_main
+        monkeypatch.setattr(cl, "_import_lerobot_eval", lambda: le)
+        monkeypatch.setitem(sys.modules, "lerobot", types.SimpleNamespace(__version__="0.0-test"))
+        return le
+
+    def test_no_video_by_default(self, monkeypatch, tmp_path):
+        seen: dict = {}
+        le = self._fake_lerobot(monkeypatch, seen)
+        original = le.eval_policy_all
+        result = cl.evaluate("some/policy", "aloha", n_episodes=2, output_dir=tmp_path)
+        assert seen == {"max_episodes_rendered": 0, "videos_dir": None}
+        assert result.tasks == {"aloha/0": [True, False]}
+        assert result.rewards == {"aloha/0": [3.0, 0.0]}
+        assert le.eval_policy_all is original
+
+    def test_videos_are_opt_in(self, monkeypatch, tmp_path):
+        seen: dict = {}
+        self._fake_lerobot(monkeypatch, seen)
+        cl.evaluate("some/policy", "aloha", n_episodes=2, output_dir=tmp_path, videos=3)
+        assert seen == {"max_episodes_rendered": 3, "videos_dir": tmp_path / "videos"}
+
+    def test_negative_video_count_is_rejected(self):
+        with pytest.raises(ValueError, match="videos"):
+            cl.evaluate("some/policy", "aloha", videos=-1)

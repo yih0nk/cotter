@@ -202,10 +202,17 @@ def evaluate(
     perturbation: Perturbation | None = None,
     overrides: Sequence[str] = (),
     output_dir: str | Path | None = None,
+    videos: int = 0,
 ) -> LeRobotEval:
-    """Run LeRobot's eval on a Hub id or local checkpoint and return per-episode outcomes."""
+    """Run LeRobot's eval on a Hub id or local checkpoint and return per-episode outcomes.
+
+    `videos` is how many episodes to save as mp4 under `output_dir/videos`. LeRobot's own
+    default of 10 holds every frame of those episodes in memory, so the default here is 0.
+    """
     if n_episodes < 1:
         raise ValueError(f"n_episodes must be >= 1; got {n_episodes}")
+    if videos < 0:
+        raise ValueError(f"videos must be >= 0; got {videos}")
     le = _import_lerobot_eval()
     import lerobot
 
@@ -239,7 +246,19 @@ def evaluate(
             for group, tasks in envs.items()
         }
 
-    with _patched(sys, "argv", argv), _patched(le, "make_env", make_perturbed_env):
+    eval_policy_all = le.eval_policy_all
+
+    def eval_with_video_budget(*args, **kwargs):
+        kwargs["max_episodes_rendered"] = videos
+        if videos == 0:
+            kwargs["videos_dir"] = None
+        return eval_policy_all(*args, **kwargs)
+
+    with (
+        _patched(sys, "argv", argv),
+        _patched(le, "make_env", make_perturbed_env),
+        _patched(le, "eval_policy_all", eval_with_video_budget),
+    ):
         le.eval_main()
 
     info = json.loads((out / "eval_info.json").read_text())
