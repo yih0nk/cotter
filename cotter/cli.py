@@ -156,6 +156,15 @@ def build_parser() -> argparse.ArgumentParser:
     lr.add_argument("--report", type=Path, default=None, help="write the outcomes and statistics as JSON")
     lr.add_argument("--list-perturbations", action="store_true", help="print the perturbations and exit")
 
+    card = subparsers.add_parser(
+        "card",
+        help="report card for a LeRobot policy: a baseline plus stress conditions on shared seeds",
+    )
+    card.add_argument("config", type=Path, help="card YAML (see examples/report_card/)")
+    card.add_argument("--out", type=Path, required=True, help="results directory; rerun to resume")
+    card.add_argument("--summary-only", action="store_true", help="summarize existing results, run nothing")
+    card.add_argument("--json", type=Path, default=None, help="also write the summary as JSON")
+
     zoo = subparsers.add_parser("zoo", help="inspect the cached adversary zoo")
     zoo.add_argument("--root", type=Path, default=None, help="zoo root (default ~/.cotter/zoo)")
     zoo_sub = zoo.add_subparsers(dest="zoo_command", required=True)
@@ -475,6 +484,27 @@ def cmd_lerobot(args: argparse.Namespace) -> int:
     return exit_code
 
 
+def cmd_card(args: argparse.Namespace) -> int:
+    import json
+
+    from cotter import card as cc
+    from cotter import lerobot as cl
+
+    try:
+        cfg = cc.CardConfig.load(args.config)
+        if not args.summary_only:
+            cc.run_card(cfg, args.out)
+        summary = cc.summarize(cfg, args.out)
+    except (FileNotFoundError, ValueError, cl.LeRobotNotInstalledError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(cc.render_text(summary))
+    if args.json:
+        args.json.write_text(json.dumps(summary, indent=2))
+        print(f"summary written to {args.json}")
+    return 0
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     from cotter import evalstats as es
 
@@ -643,6 +673,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_stats(args)
     if args.command == "plan":
         return cmd_plan(args)
+    if args.command == "card":
+        return cmd_card(args)
     if args.command == "lerobot":
         return cmd_lerobot(args)
     if args.command == "run":
