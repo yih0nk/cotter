@@ -7,32 +7,30 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
 
-      - name: Install Poetry
-        run: pipx install poetry
-
-      - name: Cache virtualenv
-        uses: actions/cache@v4
-        with:
-          path: .venv
-          key: venv-${{ runner.os }}-py3.11-${{ hashFiles('poetry.lock') }}
-
-      - name: Install dependencies
+      - name: Install
         run: |
-          poetry config virtualenvs.in-project true
-          poetry install
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[onnx,stl,falsify]" pytest
 
-      # MuJoCo physics stepping needs no display; MUJOCO_GL=disable skips
-      # any GL context creation on the headless runner.
+      # MUJOCO_GL=disable skips GL context creation on headless runners.
       - name: Run tests
         env:
           MUJOCO_GL: disable
-        run: poetry run pytest
+        run: python -m pytest
