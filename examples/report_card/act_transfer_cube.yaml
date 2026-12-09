@@ -1,0 +1,26 @@
+# Report card for a public LeRobot ACT checkpoint.
+#   pip install "cotterbot[lerobot]"
+#   cotter card examples/report_card/act_transfer_cube.yaml --out results/act_transfer_cube
+# Resumable: rerun the same command to continue. About 5 s per episode on a laptop CPU.
+policy: lerobot/act_aloha_sim_transfer_cube_human
+env: aloha
+task: AlohaTransferCube-v0
+seed: 1000
+baseline_episodes: 500
+episodes: 200
+claim: {rate: 0.83, n: 500}   # success rate reported on the model card
+conditions:
+  - image_noise=5
+  - image_noise=10
+  - image_noise=20
+  - image_noise=40
+  - brightness=0.7
+  - brightness=1.3
+  - image_shift=4
+  - image_shift=8
+  - action_delay=1
+  - action_delay=2
+  - state_noise=0.02
+  - state_noise=0.05
+  - frame_drop=0.1
+  - action_noise=0.02
