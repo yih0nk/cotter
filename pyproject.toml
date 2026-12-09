@@ -1,6 +1,6 @@
 [project]
 name = "cotterbot"
-version = "0.3.1"
+version = "0.4.0.dev0"
 description = "Compliance-testing framework for AI-controlled robot policies — pytest for robot policies."
 authors = [{ name = "yihan", email = "hyihan2007hong@gmail.com" }]
 readme = "README.md"
