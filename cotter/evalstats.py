@@ -77,7 +77,7 @@ class RateSummary:
         return asdict(self)
 
 
-def summarize_rate(outcomes: Sequence[bool], confidence: float = 0.95) -> RateSummary:
+def summarize_rate(outcomes: Sequence[int], confidence: float = 0.95) -> RateSummary:
     """Success rate with Wilson, Clopper-Pearson and anytime-valid intervals."""
     n, k = len(outcomes), int(sum(bool(o) for o in outcomes))
     _check_counts(k, n)
@@ -133,7 +133,7 @@ class Comparison:
         return "B is better" if self.difference > 0 else "A is better"
 
 
-def compare_unpaired(a: Sequence[bool], b: Sequence[bool], confidence: float = 0.95) -> Comparison:
+def compare_unpaired(a: Sequence[int], b: Sequence[int], confidence: float = 0.95) -> Comparison:
     """Compare two independent evals: Boschloo's exact test and a Newcombe interval."""
     n_a, n_b = len(a), len(b)
     k_a, k_b = int(sum(map(bool, a))), int(sum(map(bool, b)))
@@ -160,7 +160,7 @@ def compare_unpaired(a: Sequence[bool], b: Sequence[bool], confidence: float = 0
     )
 
 
-def paired_e_process(a: Sequence[bool], b: Sequence[bool], prior: float = 0.5) -> list[float]:
+def paired_e_process(a: Sequence[int], b: Sequence[int], prior: float = 0.5) -> list[float]:
     """E-value after each pair for H0 'A and B are equally good'; reject once it reaches 1/alpha."""
     if len(a) != len(b):
         raise ValueError(f"paired outcomes must have equal length; got {len(a)} and {len(b)}")
@@ -176,7 +176,7 @@ def paired_e_process(a: Sequence[bool], b: Sequence[bool], prior: float = 0.5) -
     return history
 
 
-def compare_paired(a: Sequence[bool], b: Sequence[bool], confidence: float = 0.95) -> Comparison:
+def compare_paired(a: Sequence[int], b: Sequence[int], confidence: float = 0.95) -> Comparison:
     """Compare two evals run on the same seeds: exact McNemar plus an anytime-valid e-value."""
     n = len(a)
     if n != len(b):
@@ -292,7 +292,7 @@ class ClaimCheck:
 
 
 def check_claim(
-    outcomes: Sequence[bool],
+    outcomes: Sequence[int],
     claimed_rate: float,
     claimed_n: int | None = None,
     confidence: float = 0.95,

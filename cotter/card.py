@@ -8,7 +8,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 import yaml
 
@@ -117,7 +117,7 @@ class CardConfig:
 
 def _run_one(cfg: CardConfig, out: Path, slug: str, total: int, condition: Condition | None, log) -> dict:
     path = out / f"{slug}.json"
-    state = json.loads(path.read_text()) if path.exists() else {
+    state: dict[str, Any] = json.loads(path.read_text()) if path.exists() else {
         "name": slug, "policy": cfg.policy, "env": cfg.env, "task": cfg.task, "seed": cfg.seed,
         "perturbation": condition.perturbation.describe() if condition else "none",
         "overrides": condition.overrides if condition else [],

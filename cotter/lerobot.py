@@ -58,7 +58,7 @@ class Perturbation:
     @classmethod
     def parse(cls, specs: Sequence[str]) -> "Perturbation":
         """Build from CLI-style 'name=value' strings."""
-        values: dict[str, float] = {}
+        values: dict[str, Any] = {}
         for spec in specs:
             name, sep, raw = spec.partition("=")
             if not sep or name not in PERTURBATIONS:
@@ -345,12 +345,14 @@ def run_ab(
     done, stopped = 0, False
     while done < max_episodes:
         n = min(chunk, max_episodes - done)
-        common = dict(env_type=env_type, task=task, n_episodes=n, seed=seed + done, batch_size=batch_size, device=device)
+        common: dict[str, Any] = dict(
+            env_type=env_type, task=task, n_episodes=n, seed=seed + done, batch_size=batch_size, device=device
+        )
         a = _extend(a, evaluate(policy, **common))
         if has_b:
             b = _extend(b, evaluate(compare_policy or policy, perturbation=perturbation, overrides=overrides, **common))
         done += n
-        if has_b:
+        if b is not None:
             c = es.compare_paired(a.successes, b.successes, 1 - alpha)
             log(
                 f"[cotter] {done} episodes: A {sum(a.successes)}/{done}, B {sum(b.successes)}/{done}, "
@@ -362,4 +364,5 @@ def run_ab(
         else:
             lo, hi = es.confidence_sequence(sum(a.successes), done, alpha)
             log(f"[cotter] {done} episodes: {sum(a.successes)}/{done}, anytime-valid interval [{100 * lo:.1f}%, {100 * hi:.1f}%]")
+    assert a is not None  # the loop runs at least once
     return ABResult(a=a, b=b, episodes=done, stopped_early=stopped, label_a=label_a, label_b=label_b)
