@@ -25,7 +25,7 @@ the stack).
 
 ## Install
 
-Requires Python 3.11. From PyPI (the distribution is published as
+Requires Python 3.11, 3.12 or 3.13. From PyPI (the distribution is published as
 `cotterbot`; the import name, CLI, and project are all still `cotter`):
 
 ```sh
@@ -52,7 +52,7 @@ Or from source with [Poetry](https://python-poetry.org/):
 git clone https://github.com/yih0nk/cotter.git
 cd cotter
 poetry install
-poetry run pytest   # 435 tests, unit + real-MuJoCo integration
+poetry run pytest   # unit + real-MuJoCo integration tests
 ```
 
 ## Quickstart (CLI)
@@ -451,8 +451,7 @@ Gymnasium MuJoCo environment with Box spaces.
 
 ### Real captured results
 
-Verbatim summary from an executed run (2026-07-07, seed 0, M5 CPU —
-full output in [RESULTS.md](RESULTS.md)):
+Verbatim summary from an executed run (2026-07-07, seed 0, M5 CPU):
 
 ```
 ==============================================================================
