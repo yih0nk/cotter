@@ -172,6 +172,7 @@ def summarize(cfg: CardConfig, out_dir: str | Path) -> dict:
         "baseline": {
             "successes": s.successes, "n": s.n, "rate": s.rate, "ci": list(s.wilson),
             "anytime_ci": list(s.anytime), "seconds_per_episode": base["seconds"] / s.n,
+            "slices_of_50": [sum(b[i:i + 50]) / 50 for i in range(0, len(b) - 49, 50)],
         },
         "claim": None,
         "conditions": [],
@@ -216,6 +217,12 @@ def render_text(card: dict) -> str:
         f"baseline: {b['successes']}/{b['n']} = {100 * b['rate']:.1f}%  95% CI "
         f"[{100 * b['ci'][0]:.1f}%, {100 * b['ci'][1]:.1f}%]",
     ]
+    slices = b.get("slices_of_50") or []
+    if len(slices) >= 2:
+        lines.append(
+            f"  the {len(slices)} consecutive 50-episode slices of this run range from "
+            f"{100 * min(slices):.0f}% to {100 * max(slices):.0f}%"
+        )
     claim = card.get("claim")
     if claim:
         source = f"{100 * claim['rate']:.1f}%" + (f" over {claim['n']} episodes" if claim["n"] else "")

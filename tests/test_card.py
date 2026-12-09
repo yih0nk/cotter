@@ -115,6 +115,25 @@ class TestRunAndSummarize:
         text = cc.render_text(card)
         assert "image_noise=20" in text and "worse" in text and "consistent with" in text
 
+    def test_slices_show_how_much_a_50_episode_eval_moves(self, config, tmp_path):
+        import json
+
+        cfg = cc.CardConfig.load(config)
+        out = tmp_path / "out"
+        out.mkdir()
+        outcomes = [1] * 40 + [0] * 10 + [1] * 45 + [0] * 5 + [1] * 30
+        (out / "baseline.json").write_text(json.dumps({"successes": outcomes, "seconds": 1.0}))
+        card = cc.summarize(cfg, out)
+        assert card["baseline"]["slices_of_50"] == [0.8, 0.9]
+        assert "2 consecutive 50-episode slices of this run range from 80% to 90%" in cc.render_text(card)
+
+    def test_short_baselines_have_no_slice_line(self, config, fake_eval, tmp_path):
+        cfg = cc.CardConfig.load(config)
+        cc.run_card(cfg, tmp_path / "out", log=lambda m: None)
+        card = cc.summarize(cfg, tmp_path / "out")
+        assert len(card["baseline"]["slices_of_50"]) == 1
+        assert "slices" not in cc.render_text(card)
+
     def test_partial_results_are_marked(self, config, fake_eval, tmp_path):
         cfg = cc.CardConfig.load(config)
         out = tmp_path / "out"
