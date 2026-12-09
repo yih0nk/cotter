@@ -6,6 +6,16 @@ authors = [{ name = "yihan", email = "hyihan2007hong@gmail.com" }]
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.14"
+keywords = ["robotics", "robot-learning", "evaluation", "statistics", "lerobot", "reinforcement-learning", "imitation-learning", "testing"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = [
     "numpy (>=1.26,<3.0)",
     "scipy (>=1.13,<2.0)",
@@ -43,6 +53,12 @@ all = [
     "rtamt (>=0.3,<0.4)",
     "cma (>=4.0,<5.0)",
 ]
+
+[project.urls]
+Homepage = "https://github.com/yih0nk/cotter"
+Repository = "https://github.com/yih0nk/cotter"
+Issues = "https://github.com/yih0nk/cotter/issues"
+Changelog = "https://github.com/yih0nk/cotter/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cotter = "cotter.cli:main"
