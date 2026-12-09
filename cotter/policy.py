@@ -17,12 +17,16 @@ fails loudly on mismatch — the most common real-world integration bug.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import gymnasium as gym
 import numpy as np
-import torch
-from stable_baselines3.common.base_class import BaseAlgorithm
+
+from cotter._deps import is_instance_of, require
+
+if TYPE_CHECKING:
+    import torch
+    from stable_baselines3.common.base_class import BaseAlgorithm
 
 
 class SpaceMismatchError(ValueError):
@@ -54,13 +58,15 @@ class TorchPolicy:
     """Wrap a raw ``torch.nn.Module`` (obs tensor in, action tensor out)."""
 
     def __init__(self, module: torch.nn.Module, name: str | None = None) -> None:
+        self._torch = require("torch", "torch", "running a PyTorch policy")
         self.module = module.eval()
         self.name = name or type(module).__name__
 
-    @torch.no_grad()
     def predict(self, obs: np.ndarray) -> np.ndarray:
-        tensor = torch.as_tensor(np.asarray(obs), dtype=torch.float32)
-        action = self.module(tensor)
+        torch = self._torch
+        with torch.no_grad():
+            tensor = torch.as_tensor(np.asarray(obs), dtype=torch.float32)
+            action = self.module(tensor)
         return action.detach().cpu().numpy()
 
 
@@ -180,9 +186,9 @@ def load_policy(
     ``torch.jit.load`` first, then ``torch.load``).
     """
     policy: Policy
-    if isinstance(source, BaseAlgorithm):
+    if is_instance_of(source, "stable_baselines3.common.base_class", "BaseAlgorithm"):
         policy = SB3Policy(source, name=name)
-    elif isinstance(source, torch.nn.Module):
+    elif is_instance_of(source, "torch.nn", "Module"):
         policy = TorchPolicy(source, name=name)
     else:
         path = Path(source)
@@ -194,11 +200,13 @@ def load_policy(
                     "loading an SB3 .zip requires the algorithm class, e.g. "
                     "load_policy(path, env, algo=PPO)"
                 )
+            require("stable_baselines3", "sb3", "loading a Stable-Baselines3 .zip policy")
             # Pass the env: models trained with HerReplayBuffer (SAC+HER)
             # require it at load time; harmless for other algorithms.
             model = algo.load(path, env=env, device="cpu")
             policy = SB3Policy(model, name=name or path.stem)
         elif path.suffix in (".pt", ".pth"):
+            torch = require("torch", "torch", "loading a PyTorch policy file")
             try:
                 module = torch.jit.load(path, map_location="cpu")
             except RuntimeError:

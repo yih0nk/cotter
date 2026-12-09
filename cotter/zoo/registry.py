@@ -162,7 +162,9 @@ class AdversaryZoo:
         entry = self.lookup(env_id, victim, epsilon)
         if entry is None:
             return None
-        from stable_baselines3 import PPO
+        from cotter._deps import require
+
+        PPO = require("stable_baselines3", "sb3", "loading a stored adversary").PPO
 
         artifact = self.root / entry.path
         if not artifact.exists():

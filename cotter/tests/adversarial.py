@@ -25,8 +25,8 @@ from typing import Callable, Protocol, Sequence
 
 import gymnasium as gym
 import numpy as np
-from stable_baselines3.common.callbacks import BaseCallback
 
+from cotter._deps import require
 from cotter.policy import Policy
 from cotter.stats import clopper_pearson
 from cotter.runner import (
@@ -312,19 +312,22 @@ def run_adversarial_test(
     )
 
 
-class _StopTrainingOnMaxSeconds(BaseCallback):
-    """Halt SB3 training once a wall-clock budget elapses."""
+def _stop_training_after(max_seconds: float):
+    """SB3 callback that halts training once a wall-clock budget elapses."""
+    from stable_baselines3.common.callbacks import BaseCallback
 
-    def __init__(self, max_seconds: float):
-        super().__init__()
-        self.max_seconds = max_seconds
-        self._start = None
+    class _StopTrainingOnMaxSeconds(BaseCallback):
+        def __init__(self) -> None:
+            super().__init__()
+            self._start = None
 
-    def _on_training_start(self) -> None:
-        self._start = time.time()
+        def _on_training_start(self) -> None:
+            self._start = time.time()
 
-    def _on_step(self) -> bool:
-        return (time.time() - self._start) < self.max_seconds
+        def _on_step(self) -> bool:
+            return (time.time() - self._start) < max_seconds
+
+    return _StopTrainingOnMaxSeconds()
 
 
 def train_adversary(
@@ -344,7 +347,7 @@ def train_adversary(
     adversary at the deadline). Raises on failure — use
     :func:`get_adversary` for automatic fallback to the random baseline.
     """
-    from stable_baselines3 import PPO
+    PPO = require("stable_baselines3", "sb3", "training a PPO adversary").PPO
 
     attack_env = ObservationPerturbationEnv(env, victim, epsilon, target_key=target_key)
     # the adversary observes the full (possibly Dict) observation
@@ -364,7 +367,7 @@ def train_adversary(
         verbose=verbose,
         device="cpu",
     )
-    callback = _StopTrainingOnMaxSeconds(max_seconds) if max_seconds else None
+    callback = _stop_training_after(max_seconds) if max_seconds else None
     model.learn(total_timesteps=timesteps, callback=callback)
     return PPOAdversary(model, epsilon)
 

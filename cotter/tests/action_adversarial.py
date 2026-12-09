@@ -20,6 +20,7 @@ from typing import Callable, Protocol, Sequence
 import gymnasium as gym
 import numpy as np
 
+from cotter._deps import require
 from cotter.policy import Policy
 from cotter.stats import clopper_pearson
 from cotter.runner import (
@@ -231,9 +232,9 @@ def train_action_adversary(
     :func:`get_action_adversary` for automatic fallback to the random
     baseline.
     """
-    from stable_baselines3 import PPO
+    PPO = require("stable_baselines3", "sb3", "training a PPO adversary").PPO
 
-    from cotter.tests.adversarial import _StopTrainingOnMaxSeconds
+    from cotter.tests.adversarial import _stop_training_after
 
     attack_env = ActionPerturbationEnv(env, victim, epsilon)
     policy_type = (
@@ -252,7 +253,7 @@ def train_action_adversary(
         verbose=verbose,
         device="cpu",
     )
-    callback = _StopTrainingOnMaxSeconds(max_seconds) if max_seconds else None
+    callback = _stop_training_after(max_seconds) if max_seconds else None
     model.learn(total_timesteps=timesteps, callback=callback)
     return PPOActionAdversary(model, epsilon)
 

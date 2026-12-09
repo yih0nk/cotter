@@ -9,13 +9,13 @@ not change another's rollouts.
 
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 from typing import Callable
 
 import gymnasium as gym
 
 from cotter import __version__
+from cotter._deps import require
 from cotter.backends import BackendFactory
 from cotter.config import RunConfig
 from cotter.manifest import build_manifest
@@ -43,7 +43,7 @@ _PERF_SEED, _SAFETY_SEED, _REGRESSION_SEED, _ADV_SEED, _ISO_SEED, _STL_SEED, _CO
 
 def resolve_algo(name: str):
     """Look up an SB3 algorithm class by name (PPO, SAC, TD3, ...)."""
-    sb3 = importlib.import_module("stable_baselines3")
+    sb3 = require("stable_baselines3", "sb3", f"loading a policy with algo '{name}'")
     algo = getattr(sb3, name, None)
     if algo is None:
         available = [a for a in ("A2C", "DDPG", "DQN", "PPO", "SAC", "TD3") if hasattr(sb3, a)]
