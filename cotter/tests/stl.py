@@ -40,6 +40,28 @@ def _signal_value(info: Mapping, key: str, index: int | None) -> float:
     return float(arr.ravel()[0])
 
 
+def _import_rtamt():
+    try:
+        import rtamt
+    except ModuleNotFoundError as exc:
+        if exc.name == "rtamt":
+            raise ImportError(
+                "STL specs need rtamt; install the extra with 'pip install cotterbot[stl]'"
+            ) from exc
+        if exc.name != "typing.io":
+            raise
+        # rtamt's parser runtime imports typing.io, which Python 3.13 removed
+        import sys
+        import types
+        import typing
+
+        shim = types.ModuleType("typing.io")
+        shim.IO, shim.TextIO, shim.BinaryIO = typing.IO, typing.TextIO, typing.BinaryIO
+        sys.modules["typing.io"] = shim
+        import rtamt
+    return rtamt
+
+
 def extract_dataset(steps: Sequence[Mapping], variables: Mapping[str, dict]) -> dict:
     """Build an rtamt dataset ``{'time': [...], var: [...], ...}`` for one episode.
 
@@ -55,7 +77,7 @@ def extract_dataset(steps: Sequence[Mapping], variables: Mapping[str, dict]) -> 
 
 
 def _make_spec(formula: str, variables: Mapping[str, dict]):
-    import rtamt
+    rtamt = _import_rtamt()
 
     spec = rtamt.StlDiscreteTimeSpecification()
     for name in variables:
