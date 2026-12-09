@@ -9,8 +9,8 @@ own policy without training one. Adversarial policies transfer because
 they exploit the environment/observation structure, not victim-specific
 weights (Gleave et al. 2019).
 
-The open engine ships the mechanism (register / list / load / apply); a
-hosted library of GPU-trained experts per robot class is the paid tier.
+This module is the mechanism (register / list / load / apply); you
+train and register the adversaries yourself.
 
 Layout under the root (default ``~/.cotter/pretrained``)::
 

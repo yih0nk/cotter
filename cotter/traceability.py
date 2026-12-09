@@ -7,9 +7,8 @@ EHSR, an ISO 10218 / TS 15066 clause, an EU AI Act article, …) to the
 checks that evidence it, and reports each clause as verified, failed, or
 unverified — the coverage-gap view an auditor wants.
 
-The clause→limit *values* (the certified thresholds) are the paid layer;
-this open mapping just ties existing check results to the clauses the
-user declares.
+The mapping ties existing check results to the clauses the user
+declares; the limit values behind each check are the user's to set.
 """
 
 from __future__ import annotations
