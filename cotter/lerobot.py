@@ -89,10 +89,16 @@ def perturb_observation(obs: Any, p: Perturbation, rng: np.random.Generator) -> 
     if _is_image(obs):
         if p.image_noise == 0 and p.brightness == 1.0 and p.image_shift == 0:
             return obs
-        img = obs.astype(np.float32) * p.brightness
+        img = obs.astype(np.float32)
+        if p.brightness != 1.0:
+            img *= np.float32(p.brightness)
         if p.image_noise:
-            img = img + rng.normal(0.0, p.image_noise, size=img.shape)
-        img = np.clip(np.rint(img), 0, 255).astype(np.uint8)
+            noise = rng.standard_normal(img.shape, dtype=np.float32)
+            noise *= np.float32(p.image_noise)
+            img += noise
+        np.rint(img, out=img)
+        np.clip(img, 0, 255, out=img)
+        img = img.astype(np.uint8)
         if p.image_shift:
             # images are (..., H, W, C); shifted-in pixels are black
             shifted = np.zeros_like(img)
