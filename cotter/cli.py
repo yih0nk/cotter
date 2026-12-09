@@ -20,7 +20,7 @@ from cotter import __version__
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cotter",
-        description="Compliance testing for AI-controlled robot policies.",
+        description="Evaluation statistics and stress tests for robot policies.",
     )
     parser.add_argument("--version", action="version", version=f"cotter {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)

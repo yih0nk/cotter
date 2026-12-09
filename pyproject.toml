@@ -1,7 +1,7 @@
 [project]
 name = "cotterbot"
 version = "0.4.0.dev0"
-description = "Compliance-testing framework for AI-controlled robot policies — pytest for robot policies."
+description = "Evaluation statistics and stress tests for robot policies: how many rollouts you need, whether a checkpoint really improved, and where it breaks."
 authors = [{ name = "yihan", email = "hyihan2007hong@gmail.com" }]
 readme = "README.md"
 license = "MIT"

@@ -1,10 +1,4 @@
-"""Cotter — compliance testing for AI-controlled robot policies.
-
-Load a trained policy as a black box, run it through standardized test
-categories (performance, safety, regression, adversarial) in a MuJoCo
-simulation, and get structured pass/fail results with statistical
-guarantees.
-"""
+"""Cotter: evaluation statistics and stress tests for robot policies."""
 
 from typing import TYPE_CHECKING
 
