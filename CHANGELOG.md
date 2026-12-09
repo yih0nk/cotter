@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 — 2026-12-09
+
+- **Installs on Python 3.12 and 3.13** (was 3.11 only), with numpy 1.26 or 2.x.
+- **Fetch manipulation envs work on a fresh install again.** MuJoCo 3.12+
+  breaks gymnasium-robotics 1.4.2 (`AssertionError` when the env is made),
+  so MuJoCo is capped below 3.12.
+- **STL specs work on Python 3.13.** rtamt's parser imports `typing.io`,
+  which 3.13 removed; Cotter now shims it.
+- CI runs on Python 3.11, 3.12 and 3.13.
+
 ## 0.3.0 — 2026-09-16
 
 - **ONNX policy loader.** Load `.onnx` policies via `load_policy` (the new
