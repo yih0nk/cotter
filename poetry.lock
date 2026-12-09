@@ -1530,5 +1530,5 @@ stl = ["rtamt"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.11,<3.12"
-content-hash = "eb036c307f86e516fa066f85894c31763437ba87bb8234109631b7ef7b61d450"
+python-versions = ">=3.11,<3.14"
+content-hash = "be4bb1c2e1dedbc8b932f16587fb38ad21af3d77b5a4a1d5cc002b90896c445f"
