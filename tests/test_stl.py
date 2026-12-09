@@ -2,7 +2,12 @@
 
 import pytest
 
-pytest.importorskip("rtamt")
+try:
+    from cotter.tests.stl import _import_rtamt
+
+    _import_rtamt()
+except ImportError:
+    pytest.skip("rtamt not installed", allow_module_level=True)
 
 from cotter.tests.stl import (
     evaluate_stl,

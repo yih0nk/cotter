@@ -5,7 +5,12 @@ import pytest
 import torch
 
 pytest.importorskip("cma")
-pytest.importorskip("rtamt")
+try:
+    from cotter.tests.stl import _import_rtamt
+
+    _import_rtamt()
+except ImportError:
+    pytest.skip("rtamt not installed", allow_module_level=True)
 
 from cotter.envs.wrapper import CotterWrapper
 from cotter.falsify import falsify, stl_scenario_objective
