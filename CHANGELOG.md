@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — 2026-12-17
+## 0.4.0 — 2026-12-10
 
 Cotter now answers the questions that come after "what was the success
 rate", and works with LeRobot policies and eval files.
