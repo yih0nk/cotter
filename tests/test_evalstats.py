@@ -220,3 +220,58 @@ class TestRewards:
         b = self._info(tmp_path, "b.json", [float(x) for x in range(140, 180)])
         assert main(["stats", str(a), str(b), "--paired"]) == 0
         assert "episode reward: median" in capsys.readouterr().out
+
+
+class TestErrorRatesBySimulation:
+    """Each claim the README makes about an error rate, checked by drawing fake evals."""
+
+    def test_wilson_interval_covers_about_95_percent(self):
+        rng = np.random.default_rng(10)
+        hits = 0
+        for k in rng.binomial(50, 0.8, size=4000):
+            lo, hi = es.wilson_interval(int(k), 50)
+            hits += lo <= 0.8 <= hi
+        assert 0.93 <= hits / 4000 <= 0.98
+
+    def test_paired_exact_test_keeps_its_false_positive_rate(self):
+        rng = np.random.default_rng(11)
+        rejections = sum(
+            es.compare_paired(rng.random(100) < 0.7, rng.random(100) < 0.7).significant for _ in range(1000)
+        )
+        assert rejections / 1000 <= 0.06
+
+    def test_unpaired_exact_test_keeps_its_false_positive_rate(self):
+        rng = np.random.default_rng(12)
+        rejections = sum(
+            es.compare_unpaired(rng.random(25) < 0.8, rng.random(25) < 0.8).significant for _ in range(400)
+        )
+        assert rejections / 400 <= 0.07
+
+    def test_planned_sample_size_delivers_the_planned_power(self):
+        n = es.episodes_needed(0.7, 0.9, alpha=0.05, power=0.8)
+        rng = np.random.default_rng(13)
+        a = rng.binomial(n, 0.7, size=20000) / n
+        b = rng.binomial(n, 0.9, size=20000) / n
+        pooled = (a + b) / 2
+        z = np.abs(b - a) / np.sqrt(np.maximum(2 * pooled * (1 - pooled) / n, 1e-12))
+        power = float(np.mean(z > 1.959964))
+        assert 0.76 <= power <= 0.86
+        assert abs(es.power_two_rates(0.7, 0.9, n) - power) < 0.04
+
+    def test_fifty_episodes_rarely_show_an_80_to_90_jump(self):
+        rng = np.random.default_rng(14)
+        a = rng.binomial(50, 0.8, size=20000) / 50
+        b = rng.binomial(50, 0.9, size=20000) / 50
+        pooled = (a + b) / 2
+        z = np.abs(b - a) / np.sqrt(np.maximum(2 * pooled * (1 - pooled) / 50, 1e-12))
+        assert abs(float(np.mean(z > 1.959964)) - es.power_two_rates(0.8, 0.9, 50)) < 0.03
+        assert es.power_two_rates(0.8, 0.9, 50) < 0.3
+
+    def test_e_process_finds_a_real_gap_and_stops_early(self):
+        rng = np.random.default_rng(15)
+        stops = []
+        for _ in range(300):
+            history = es.paired_e_process(rng.random(200) < 0.8, rng.random(200) < 0.4)
+            stops.append(next((i for i, e in enumerate(history, 1) if e >= 20), None))
+        assert all(s is not None for s in stops)
+        assert sorted(stops)[len(stops) // 2] < 100
