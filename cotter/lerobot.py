@@ -219,6 +219,7 @@ def evaluate(
     perturbation = perturbation or Perturbation()
     batch_size = min(batch_size, n_episodes)
     out = Path(output_dir) if output_dir else Path(tempfile.mkdtemp(prefix="cotter-lerobot-"))
+    out.mkdir(parents=True, exist_ok=True)
     argv = [
         "lerobot-eval",
         f"--policy.path={policy}",

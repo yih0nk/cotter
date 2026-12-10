@@ -250,6 +250,12 @@ class TestEvaluateVideoBudget:
         cl.evaluate("some/policy", "aloha", n_episodes=2, output_dir=tmp_path, videos=3)
         assert seen == {"max_episodes_rendered": 3, "videos_dir": tmp_path / "videos"}
 
+    def test_output_dir_is_created(self, monkeypatch, tmp_path):
+        le = self._fake_lerobot(monkeypatch, {})
+        le.eval_main = lambda: (tmp_path / "new" / "dir" / "eval_info.json").write_text(json.dumps({"per_task": []}))
+        cl.evaluate("some/policy", "aloha", n_episodes=2, output_dir=tmp_path / "new" / "dir")
+        assert (tmp_path / "new" / "dir").is_dir()
+
     def test_negative_video_count_is_rejected(self):
         with pytest.raises(ValueError, match="videos"):
             cl.evaluate("some/policy", "aloha", videos=-1)
