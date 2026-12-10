@@ -165,6 +165,11 @@ def build_parser() -> argparse.ArgumentParser:
     card.add_argument("--summary-only", action="store_true", help="summarize existing results, run nothing")
     card.add_argument("--json", type=Path, default=None, help="also write the summary as JSON")
 
+    demo = subparsers.add_parser(
+        "demo", help="tour Cotter on recorded real episodes; nothing to install or simulate"
+    )
+    demo.add_argument("--save", type=Path, metavar="DIR", help="also write the recorded outcomes as files for `cotter stats`")
+
     zoo = subparsers.add_parser("zoo", help="inspect the cached adversary zoo")
     zoo.add_argument("--root", type=Path, default=None, help="zoo root (default ~/.cotter/zoo)")
     zoo_sub = zoo.add_subparsers(dest="zoo_command", required=True)
@@ -505,6 +510,16 @@ def cmd_card(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    from cotter import demo
+
+    print(demo.render_demo())
+    if args.save:
+        paths = demo.save_demo_files(args.save)
+        print(f"\nwrote {paths[0]} and {paths[1]}; try: cotter stats {paths[0]} {paths[1]} --paired")
+    return 0
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     from cotter import evalstats as es
 
@@ -528,7 +543,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
             gain = es.detectable_difference(args.episodes, args.baseline, args.alpha, args.power)
             lo, hi = es.wilson_interval(round(args.baseline * args.episodes), args.episodes, 1 - args.alpha)
             print(
-                f"A {_pct(args.baseline)} success rate measured over {args.episodes} episodes "
+                f"A success rate of {_pct(args.baseline)} measured over {args.episodes} episodes "
                 f"has a {100 * (1 - args.alpha):g}% interval of about {_interval((lo, hi))}."
             )
             if gain is None:
@@ -673,6 +688,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_stats(args)
     if args.command == "plan":
         return cmd_plan(args)
+    if args.command == "demo":
+        return cmd_demo(args)
     if args.command == "card":
         return cmd_card(args)
     if args.command == "lerobot":
