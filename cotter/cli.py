@@ -462,7 +462,8 @@ def cmd_lerobot(args: argparse.Namespace) -> int:
             perturbation=perturbation, overrides=args.override, compare_policy=args.compare,
             stop_when_decided=not args.no_early_stop,
         )
-    except (cl.LeRobotNotInstalledError, ValueError) as exc:
+    except (ImportError, ValueError) as exc:
+        # LeRobot names the extra a policy needs, e.g. lerobot[diffusion]
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -513,7 +514,7 @@ def cmd_card(args: argparse.Namespace) -> int:
         if not args.summary_only:
             cc.run_card(cfg, args.out)
         summary = cc.summarize(cfg, args.out)
-    except (FileNotFoundError, ValueError, cl.LeRobotNotInstalledError) as exc:
+    except (FileNotFoundError, ValueError, ImportError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(cc.render_text(summary))
