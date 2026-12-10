@@ -34,6 +34,10 @@ def test_render_matches_the_statistics():
     assert f"{100 * c.difference:+.1f} points" in text
 
 
+def test_render_fits_a_100_column_terminal():
+    assert max(len(line) for line in demo.render_demo().splitlines()) <= 100
+
+
 def test_render_reports_undecided_and_decided_cases():
     base = {"policy": "lerobot/x", "task": "T", "source": "synthetic"}
     same = dict(base, clean={"label": "a", "outcomes": [1, 0] * 60}, changed={"label": "b", "outcomes": [1, 0] * 60})

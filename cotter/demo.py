@@ -54,8 +54,8 @@ def render_demo(data: dict | None = None) -> str:
     gain = es.detectable_difference(first, full.rate) if full.rate < 1.0 else None
     if gain is not None:
         lines.append(
-            f"   Two policies compared at {first} episodes each need to differ by about "
-            f"{100 * gain:.0f} points before you would reliably see it."
+            f"   At {first} episodes each, two policies must differ by about "
+            f"{100 * gain:.0f} points to reliably tell them apart."
         )
     c = es.compare_paired(clean[:n_pair], changed[:n_pair])
     lines += [
