@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.4.0 — 2026-12-17
+
+Cotter now answers the questions that come after "what was the success
+rate", and works with LeRobot policies and eval files.
+
+- **`cotter stats`**: statistics on evals you already ran. One file gives
+  a Wilson interval, an anytime-valid interval and a check against a
+  published rate (`--claim`). Two files give a comparison: exact McNemar
+  with an anytime-valid e-value when the seeds are shared (`--paired`),
+  Boschloo's exact test otherwise, plus a comparison of per-episode
+  rewards. Reads LeRobot `eval_info.json`, JSON lists and 0/1 text files.
+  `--gate` exits 1 on a significant regression.
+- **`cotter plan`**: how many episodes a comparison needs, or what a given
+  budget can detect.
+- **`cotter lerobot`**: run a Hugging Face Hub policy through LeRobot's own
+  eval loop, clean and changed on the same seeds, stopping as soon as the
+  answer is clear. The change can be one of seven perturbations (state
+  noise, image noise, brightness, image shift, frame drop, action noise,
+  action delay), a config override or a second checkpoint. Needs
+  `pip install "cotterbot[lerobot]"` and Python 3.12+. Tested with ACT on
+  ALOHA and Diffusion Policy on PushT. No videos are recorded unless
+  asked, which saves about 4 GB of memory per eval.
+- **`cotter card`**: a resumable report card, one baseline plus a list of
+  stress conditions on shared seeds, from a YAML file. The first card, for
+  the public ACT transfer-cube checkpoint (3,500 episodes), is in the
+  README.
+- **`cotter demo`**: a tour on recorded real episodes. Works right after
+  `pip install cotterbot`.
+- **Smaller install.** `pip install cotterbot` is now about 100 MB and
+  imports in a fraction of a second. MuJoCo, torch and Stable-Baselines3
+  moved into extras: `cotterbot[all]` restores everything 0.3 installed.
+  A missing extra is reported with the exact `pip install` line.
+- **Python API** for all of the above: `summarize_rate`, `compare_paired`,
+  `compare_unpaired`, `compare_rewards`, `episodes_needed`,
+  `power_two_rates`, `check_claim`, `load_outcomes`, and
+  `cotter.lerobot.evaluate` / `run_ab`. The package ships `py.typed`.
+- **Removed:** the license-gated `cotter.compliance` stub and all
+  paid-tier wording. Cotter is MIT and has no paid tier.
+
+Upgrading from 0.3: if you use `cotter run`, change your install to
+`pip install "cotterbot[all]"`. Nothing else changes.
+
 ## 0.3.1 — 2026-12-09
 
 - **Installs on Python 3.12 and 3.13** (was 3.11 only), with numpy 1.26 or 2.x.
