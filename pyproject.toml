@@ -41,7 +41,7 @@ stl = ["rtamt (>=0.3,<0.4)"]
 # CMA-ES falsification search
 falsify = ["cma (>=4.0,<5.0)"]
 # Evaluate Hugging Face LeRobot policies (LeRobot needs Python 3.12+)
-lerobot = ["lerobot[pusht,aloha] (>=0.7,<0.8) ; python_version >= '3.12'"]
+lerobot = ["lerobot[pusht,aloha,diffusion] (>=0.7,<0.8) ; python_version >= '3.12'"]
 # Everything except LeRobot
 all = [
     "gymnasium[mujoco] (>=1.0,<2.0)",
