@@ -14,7 +14,7 @@ the time you ship the wrong checkpoint or write up noise.
 I reran one public LeRobot checkpoint 500 times. Cut into ten separate
 50-episode evals, the same policy scores anywhere from 76% to 92%.
 
-![cotter demo](assets/demo.gif)
+![cotter demo](https://raw.githubusercontent.com/yih0nk/cotter/main/assets/demo.gif)
 
 ## Try it in a minute
 
