@@ -84,7 +84,7 @@ class TestConfig:
 
     def test_shipped_example_is_valid(self):
         cfg = cc.CardConfig.load("examples/report_card/act_transfer_cube.yaml")
-        assert cfg.baseline_episodes == 500 and len(cfg.conditions) == 14
+        assert cfg.baseline_episodes == 500 and len(cfg.conditions) == 15
 
 
 class TestRunAndSummarize:

@@ -12,6 +12,7 @@ claim: {rate: 0.83, n: 500}   # success rate reported on the model card
 conditions:
   - image_noise=5
   - image_noise=10
+  - image_noise=15
   - image_noise=20
   - image_noise=40
   - brightness=0.7
