@@ -127,7 +127,7 @@ def _run_one(cfg: CardConfig, out: Path, slug: str, total: int, condition: Condi
         done = len(state["successes"])
         n = min(cfg.chunk, total - done)
         start = time.time()
-        # episode i always gets seed cfg.seed + i, so chunks and resumed runs match a single long run
+        # episode i always gets env seed cfg.seed + i; the noise stream also depends on chunk and batch_size
         result = cl.evaluate(
             cfg.policy, cfg.env, cfg.task, n_episodes=n, seed=cfg.seed + done, batch_size=cfg.batch_size,
             device=cfg.device, perturbation=condition.perturbation if condition else None,

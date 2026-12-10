@@ -2,6 +2,7 @@
 #   pip install "cotterbot[lerobot]"
 #   cotter card examples/report_card/act_transfer_cube.yaml --out results/act_transfer_cube
 # Resumable: rerun the same command to continue. About 5 s per episode on a laptop CPU.
+# Leave chunk and batch_size at their defaults to get the published numbers exactly.
 policy: lerobot/act_aloha_sim_transfer_cube_human
 env: aloha
 task: AlohaTransferCube-v0
