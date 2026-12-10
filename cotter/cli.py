@@ -419,6 +419,19 @@ def cmd_zoo(args: argparse.Namespace) -> int:
     raise AssertionError(f"unhandled zoo command {args.zoo_command}")  # pragma: no cover
 
 
+_METHOD_NAMES = {
+    "mcnemar_exact_two_sided": "exact McNemar test",
+    "boschloo_exact_two_sided": "Boschloo's exact test",
+    "fisher_exact_two_sided": "Fisher's exact test",
+    "wilcoxon_signed_rank_two_sided": "Wilcoxon signed-rank test",
+    "mann_whitney_u_two_sided": "Mann-Whitney U test",
+}
+
+
+def _method(name: str) -> str:
+    return _METHOD_NAMES.get(name, name.replace("_", " "))
+
+
 def _pct(x: float) -> str:
     return f"{100 * x:.1f}%"
 
@@ -646,7 +659,7 @@ def cmd_stats(args: argparse.Namespace) -> int:
             lines.append(f"{name}: A {_pct(c.rate_a)} (n={c.n_a})  vs  B {_pct(c.rate_b)} (n={c.n_b})")
             lines.append(
                 f"  B - A = {100 * c.difference:+.1f} points, {level} CI "
-                f"[{100 * c.difference_ci[0]:+.1f}, {100 * c.difference_ci[1]:+.1f}], p = {c.p_value:.3g} ({c.method})"
+                f"[{100 * c.difference_ci[0]:+.1f}, {100 * c.difference_ci[1]:+.1f}], p = {c.p_value:.3g} ({_method(c.method)})"
             )
             if c.design == "paired":
                 lines.append(
@@ -663,7 +676,7 @@ def cmd_stats(args: argparse.Namespace) -> int:
                     out["comparisons"][name]["reward"] = r.to_dict()
                     lines.append(
                         f"  episode reward: median {r.median_a:g} -> {r.median_b:g}, "
-                        f"p = {r.p_value:.3g} ({r.method}, {r.effect_name} = {r.effect:.2f})"
+                        f"p = {r.p_value:.3g} ({_method(r.method)})"
                     )
             for note in c.notes:
                 lines.append(f"  note: {note}")

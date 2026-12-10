@@ -34,6 +34,7 @@ class TestCliStats:
         out = capsys.readouterr().out
         assert rc == 0
         assert "no detectable difference" in out and "episodes per policy" in out
+        assert "(Boschloo's exact test)" in out and "boschloo_exact" not in out
 
     def test_gate_fails_on_significant_drop(self, tmp_path, capsys):
         a = _write(tmp_path / "a.json", [1] * 45 + [0] * 5)
@@ -48,6 +49,7 @@ class TestCliStats:
         rc = main(["stats", a, b, "--paired"])
         out = capsys.readouterr().out
         assert rc == 0 and "only B solved: 30" in out and "B is better" in out
+        assert "(exact McNemar test)" in out
 
     def test_paired_length_mismatch_is_usage_error(self, tmp_path, capsys):
         a = _write(tmp_path / "a.json", [1, 0])
